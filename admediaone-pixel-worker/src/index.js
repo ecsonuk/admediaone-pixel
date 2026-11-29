@@ -1,3 +1,96 @@
+export class CampaignCounter {
+  constructor(state, env) {
+    this.state = state;
+    this.env = env;
+
+    this.state.storage.sql.exec(`
+      CREATE TABLE IF NOT EXISTS daily_counts (
+        delivery_date TEXT PRIMARY KEY,
+        delivery_count INTEGER NOT NULL
+      )
+    `);
+  }
+
+  async fetch(request) {
+    if (request.method !== "POST") {
+      return new Response("Method Not Allowed", { status: 405 });
+    }
+
+    try {
+      const body = await request.json();
+      const cap = Number(body.daily_cap);
+
+      if (!Number.isSafeInteger(cap) || cap <= 0) {
+        return Response.json(
+          { allowed: false, error: "invalid_daily_cap" },
+          { status: 400 }
+        );
+      }
+
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      }).formatToParts(new Date());
+
+      const dateParts = {};
+      for (const part of parts) {
+        if (part.type !== "literal") {
+          dateParts[part.type] = part.value;
+        }
+      }
+
+      const deliveryDate =
+        `${dateParts.year}-${dateParts.month}-${dateParts.day}`;
+
+      // Atomic SQLite upsert: the cap check and increment are one statement.
+      const rows = this.state.storage.sql.exec(
+        `INSERT INTO daily_counts
+           (delivery_date, delivery_count)
+         VALUES (?, 1)
+         ON CONFLICT(delivery_date)
+         DO UPDATE SET
+           delivery_count = delivery_count + 1
+         WHERE delivery_count < ?
+         RETURNING delivery_count`,
+        deliveryDate,
+        cap
+      ).toArray();
+
+      if (rows.length === 0) {
+        const current = this.state.storage.sql.exec(
+          `SELECT delivery_count
+           FROM daily_counts
+           WHERE delivery_date = ?`,
+          deliveryDate
+        ).toArray();
+
+        return Response.json({
+          allowed: false,
+          count: current[0]?.delivery_count ?? cap,
+          cap,
+          date: deliveryDate
+        });
+      }
+
+      return Response.json({
+        allowed: true,
+        count: rows[0].delivery_count,
+        cap,
+        date: deliveryDate
+      });
+
+    } catch (error) {
+      console.error("CampaignCounter error:", error);
+      return Response.json(
+        { allowed: false, error: "counter_error" },
+        { status: 500 }
+      );
+    }
+  }
+}
+
 export default {
 async fetch(request, env, ctx) {
 
@@ -762,6 +855,8 @@ if (url.pathname === "/b") {
     let campaignUrl =
       null;
 
+    let dailyCapReason = null;
+
     if (host) {
 
       try {
@@ -830,11 +925,74 @@ if (url.pathname === "/b") {
           }
           else if (qualifies) {
 
-            campaignDecision =
-              "inject";
+            const dailyCap = Number(
+              campaign.audience_rules?.daily_delivery_cap || 0
+            );
 
-            campaignUrl =
-              campaign.ad_url;
+            if (dailyCap > 0) {
+              try {
+                if (!Number.isSafeInteger(dailyCap)) {
+                  throw new Error("Configured daily cap is not an integer");
+                }
+
+                if (!env.CAMPAIGN_COUNTER) {
+                  throw new Error("CAMPAIGN_COUNTER binding is missing");
+                }
+
+                const counterId =
+                  env.CAMPAIGN_COUNTER.idFromName(
+                    String(campaign.id)
+                  );
+
+                const counter =
+                  env.CAMPAIGN_COUNTER.get(counterId);
+
+                const counterResponse = await counter.fetch(
+                  "https://campaign-counter/consume",
+                  {
+                    method: "POST",
+                    headers: {
+                      "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                      daily_cap: dailyCap
+                    })
+                  }
+                );
+
+                if (!counterResponse.ok) {
+                  throw new Error(
+                    `Counter returned HTTP ${counterResponse.status}`
+                  );
+                }
+
+                const counterResult =
+                  await counterResponse.json();
+
+                if (counterResult.allowed === true) {
+                  campaignDecision = "inject";
+                  campaignUrl = campaign.ad_url;
+                } else {
+                  campaignDecision = "noop";
+                  campaignUrl = null;
+                  dailyCapReason = "daily_cap_reached";
+                }
+
+              } catch (counterError) {
+                console.error(
+                  "Daily campaign cap check failed:",
+                  counterError
+                );
+
+                campaignDecision = "noop";
+                campaignUrl = null;
+                dailyCapReason = "daily_cap_check_failed";
+              }
+
+            } else {
+              campaignDecision = "inject";
+              campaignUrl = campaign.ad_url;
+            }
 
           } else {
 
@@ -861,7 +1019,7 @@ if (url.pathname === "/b") {
         reason:
           campaignDecision === "inject"
             ? "campaign_active"
-            : "no_campaign_match",
+            : (dailyCapReason || "no_campaign_match"),
         cache_ttl: 60,
 
         audience_count:

@@ -30,7 +30,8 @@ if (
       engagement_profile: "balanced",
       engagement_threshold: 10,
       dwell_seconds: 15,
-      reactive_max_checks: 0
+      reactive_max_checks: 0,
+      daily_delivery_cap: 0
     });
 
   const loadCampaigns = async () => {
@@ -68,7 +69,8 @@ if (
         engagement_profile: "balanced",
         engagement_threshold: 10,
         dwell_seconds: 15,
-      reactive_max_checks: 0
+      reactive_max_checks: 0,
+      daily_delivery_cap: 0
       });
   };
 
@@ -153,7 +155,15 @@ end_date:
               ? Number(
                   form.reactive_max_checks
                 )
-              : null
+              : null,
+
+          daily_delivery_cap:
+            Math.max(
+              0,
+              Math.floor(
+                Number(form.daily_delivery_cap) || 0
+              )
+            )
         }};
 
     let result;
@@ -237,6 +247,9 @@ start_date:
       ?.reactive_max_checks ||
     0,
 
+  daily_delivery_cap:
+    c.audience_rules
+      ?.daily_delivery_cap || 0
 
       });
 
@@ -518,6 +531,28 @@ campaigns.length > 0
             setForm({
               ...form,
               reactive_max_checks:e.target.value
+            })
+          }
+        />
+
+        <br/><br/>
+
+        <label>
+          Daily Delivery Cap (0 = Unlimited)
+        </label>
+
+        <br/>
+
+        <input
+          type="number"
+          min="0"
+          step="1"
+          value={form.daily_delivery_cap}
+          placeholder="0 = unlimited"
+          onChange={(e) =>
+            setForm({
+              ...form,
+              daily_delivery_cap: e.target.value
             })
           }
         />
