@@ -187,6 +187,15 @@ function detectOS(ua) {
 
 async function getCampaign(env, hostname, ctx) {
 
+  const debugMarker = "ADMO_PREVIEW_CAMPAIGN_DEBUG";
+
+  console.log(`[${debugMarker}] LOOKUP_STARTED`, {
+    timestamp: new Date().toISOString(),
+    hostname,
+    supabaseConfigured: Boolean(env.SUPABASE_URL),
+    apiKeyConfigured: Boolean(env.SUPABASE_API_KEY)
+  });
+
 const cacheKey =
   new Request(
     `https://campaign-cache/${hostname}`
@@ -199,8 +208,17 @@ const cached =
   await cache.match(cacheKey);
 
 if (cached) {
+
+    console.log(`[${debugMarker}] CACHE_HIT`, {
+      hostname
+    });
+
   return await cached.json();
 }
+
+  console.log(`[${debugMarker}] CACHE_MISS`, {
+    hostname
+  });
 
 let response;
 
@@ -217,7 +235,19 @@ response = await fetch(
     }
   );
 
+  console.log(`[${debugMarker}] RESPONSE`, {
+    timestamp: new Date().toISOString(),
+    status: response.status,
+    ok: response.ok
+  });
+
 } catch(e) {
+
+
+  console.error(`[${debugMarker}] FETCH_ERROR`, {
+    timestamp: new Date().toISOString(),
+    message: e?.message
+  });
 
   return null;
 
@@ -228,6 +258,12 @@ response = await fetch(
   }
 
   const campaigns = await response.json();
+
+console.log("[ADMO_PREVIEW_CAMPAIGN_DEBUG] CAMPAIGNS_RECEIVED", {
+  count: campaigns.length,
+  campaignIds: campaigns.map(c => c.id),
+  matchingDomain: hostname
+});
 
 const now = new Date();
 
