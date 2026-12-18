@@ -1,6 +1,7 @@
 import {
   buildCampaignCacheKey,
-  selectCampaign
+  selectCampaign,
+  shouldStoreCollectData
 } from "./campaign-targeting.mjs";
 
 export default {
@@ -17,7 +18,7 @@ async fetch(request, env, ctx) {
     }
 
 
-	const RUNTIME_VERSION = "1.0.10";
+	const RUNTIME_VERSION = "1.0.11";
 
 
 function randomId() {
@@ -118,7 +119,7 @@ let response;
 try {
 
 response = await fetch(
-  `${env.SUPABASE_URL}/campaigns?status=eq.true&select=id,ad_url,priority,start_date,end_date,audience_rules,target_countries`,
+  `${env.SUPABASE_URL}/campaigns?status=eq.true&select=id,ad_url,priority,start_date,end_date,audience_rules,target_countries,store_collect_data`,
     {
       headers: {
         apikey: env.SUPABASE_API_KEY,
@@ -1105,22 +1106,24 @@ custom_metadata: {
     new Date().toISOString()
 };
 
-ctx.waitUntil(
-  fetch(
-    `${env.SUPABASE_URL}/events`,
-    {
-      method: "POST",
-      headers: {
-        apikey: env.SUPABASE_API_KEY,
-        Authorization:
-          `Bearer ${env.SUPABASE_API_KEY}`,
-        "Content-Type": "application/json",
-        Prefer: "return=minimal"
-      },
-      body: JSON.stringify(payload)
-    }
-  )
-);
+if (shouldStoreCollectData(campaign)) {
+  ctx.waitUntil(
+    fetch(
+      `${env.SUPABASE_URL}/events`,
+      {
+        method: "POST",
+        headers: {
+          apikey: env.SUPABASE_API_KEY,
+          Authorization:
+            `Bearer ${env.SUPABASE_API_KEY}`,
+          "Content-Type": "application/json",
+          Prefer: "return=minimal"
+        },
+        body: JSON.stringify(payload)
+      }
+    )
+  );
+}
 
 return new Response(
 JSON.stringify({

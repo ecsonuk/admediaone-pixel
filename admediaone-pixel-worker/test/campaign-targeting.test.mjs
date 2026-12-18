@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import {
   normalizeCountry,
   buildCampaignCacheKey,
-  selectCampaign
+  selectCampaign,
+  shouldStoreCollectData
 } from "../src/campaign-targeting.mjs";
 
 const now = new Date("2026-12-18T12:00:00Z");
@@ -118,4 +119,19 @@ test("preserves date-window validation", () => {
     ),
     null
   );
+});
+
+test("stores collect data when campaign storage is enabled", () => {
+  assert.equal(shouldStoreCollectData({ store_collect_data: true }), true);
+});
+
+test("skips collect data when campaign storage is explicitly disabled", () => {
+  assert.equal(shouldStoreCollectData({ store_collect_data: false }), false);
+});
+
+test("preserves storage when campaign is missing or setting is absent", () => {
+  assert.equal(shouldStoreCollectData(null), true);
+  assert.equal(shouldStoreCollectData(undefined), true);
+  assert.equal(shouldStoreCollectData({}), true);
+  assert.equal(shouldStoreCollectData({ store_collect_data: null }), true);
 });

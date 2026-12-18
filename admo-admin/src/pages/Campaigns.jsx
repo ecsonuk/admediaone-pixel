@@ -47,6 +47,7 @@ if (
     name: "",
     domain: "",
     target_countries: [],
+    store_collect_data: true,
     ad_url: "",
     priority: 100,
     status: true,
@@ -87,6 +88,7 @@ if (
       name: "",
       domain: "",
       target_countries: [],
+    store_collect_data: true,
       ad_url: "",
       priority: 100,
       status: true,
@@ -147,6 +149,7 @@ if (!editingId) {
     const payload = {
       name: form.name,
       ad_url: form.ad_url,
+      store_collect_data: form.store_collect_data,
       target_countries: form.target_countries.length
         ? form.target_countries.join(",")
         : null,
@@ -241,6 +244,7 @@ const utcToISTInput = (utcDate) => {
             .map(code => code.trim().toUpperCase())
             .filter(Boolean)
         : [],
+      store_collect_data: c.store_collect_data !== false,
       ad_url: c.ad_url || "",
       priority: c.priority || 100,
       status: c.status,
@@ -467,6 +471,21 @@ campaigns.length > 0
         </div>
 
         <br/>
+
+        <label style={{display:"flex", alignItems:"center", gap:"8px", margin:"10px 0"}}>
+          <input
+            type="checkbox"
+            checked={form.store_collect_data}
+            onChange={(e) => setForm({...form, store_collect_data: e.target.checked})}
+          />
+          Store /collect data in Supabase
+        </label>
+
+        <small>
+          When disabled, /collect still returns HTTP 200 but event data is not saved.
+        </small>
+
+        <br/><br/>
 
         <input
           placeholder="Ad URL"

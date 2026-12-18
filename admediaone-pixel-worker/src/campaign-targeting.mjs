@@ -77,3 +77,9 @@ export function selectCampaign(campaigns, hostname, visitorCountry, now = new Da
 
   return matchedCampaigns[0] || null;
 }
+
+// Store /collect events unless the selected campaign explicitly disables it.
+// A missing campaign or missing field preserves the existing storage behaviour.
+export function shouldStoreCollectData(campaign) {
+  return campaign?.store_collect_data !== false;
+}
