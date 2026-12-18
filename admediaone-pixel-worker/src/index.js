@@ -17,7 +17,7 @@ async fetch(request, env, ctx) {
     }
 
 
-	const RUNTIME_VERSION = "1.0.9";
+	const RUNTIME_VERSION = "1.0.10";
 
 
 function randomId() {
