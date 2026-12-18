@@ -29,6 +29,19 @@ if (
   const getCountryName = (code) =>
     countryNames.of(code) || code;
 
+  const getCampaignGeoLocation = (targetCountries) => {
+    if (!targetCountries || !String(targetCountries).trim()) {
+      return "All locations";
+    }
+
+    return String(targetCountries)
+      .split(",")
+      .map(code => code.trim().toUpperCase())
+      .filter(Boolean)
+      .map(getCountryName)
+      .join(", ");
+  };
+
 
   const [form, setForm] = useState({
     name: "",
@@ -647,7 +660,7 @@ campaigns.length > 0
 <th>Ad URL</th>
 <th>Priority</th>
 <th>Status</th>
-<th>Impressions</th>
+<th>Geo Location</th>
 <th>Start (IST)</th>
 <th>End (IST)</th>
 <th>Actions</th>
@@ -692,7 +705,7 @@ c.status
 
 <td>
 {
-c.impressions || 0
+getCampaignGeoLocation(c.target_countries)
 }
 </td>
 
