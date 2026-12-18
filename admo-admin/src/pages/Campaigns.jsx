@@ -17,10 +17,23 @@ if (
   const [campaigns, setCampaigns] = useState([]);
 
   const [editingId, setEditingId] = useState(null);
+  const [countrySearch, setCountrySearch] = useState("");
+
+  const COUNTRY_CODES = ["AD", "AE", "AF", "AG", "AI", "AL", "AM", "AO", "AQ", "AR", "AS", "AT", "AU", "AW", "AX", "AZ", "BA", "BB", "BD", "BE", "BF", "BG", "BH", "BI", "BJ", "BL", "BM", "BN", "BO", "BQ", "BR", "BS", "BT", "BV", "BW", "BY", "BZ", "CA", "CC", "CD", "CF", "CG", "CH", "CI", "CK", "CL", "CM", "CN", "CO", "CR", "CU", "CV", "CW", "CX", "CY", "CZ", "DE", "DJ", "DK", "DM", "DO", "DZ", "EC", "EE", "EG", "EH", "ER", "ES", "ET", "FI", "FJ", "FK", "FM", "FO", "FR", "GA", "GB", "GD", "GE", "GF", "GG", "GH", "GI", "GL", "GM", "GN", "GP", "GQ", "GR", "GS", "GT", "GU", "GW", "GY", "HK", "HM", "HN", "HR", "HT", "HU", "ID", "IE", "IL", "IM", "IN", "IO", "IQ", "IR", "IS", "IT", "JE", "JM", "JO", "JP", "KE", "KG", "KH", "KI", "KM", "KN", "KP", "KR", "KW", "KY", "KZ", "LA", "LB", "LC", "LI", "LK", "LR", "LS", "LT", "LU", "LV", "LY", "MA", "MC", "MD", "ME", "MF", "MG", "MH", "MK", "ML", "MM", "MN", "MO", "MP", "MQ", "MR", "MS", "MT", "MU", "MV", "MW", "MX", "MY", "MZ", "NA", "NC", "NE", "NF", "NG", "NI", "NL", "NO", "NP", "NR", "NU", "NZ", "OM", "PA", "PE", "PF", "PG", "PH", "PK", "PL", "PM", "PN", "PR", "PS", "PT", "PW", "PY", "QA", "RE", "RO", "RS", "RU", "RW", "SA", "SB", "SC", "SD", "SE", "SG", "SH", "SI", "SJ", "SK", "SL", "SM", "SN", "SO", "SR", "SS", "ST", "SV", "SX", "SY", "SZ", "TC", "TD", "TF", "TG", "TH", "TJ", "TK", "TL", "TM", "TN", "TO", "TR", "TT", "TV", "TW", "TZ", "UA", "UG", "UM", "US", "UY", "UZ", "VA", "VC", "VE", "VG", "VI", "VN", "VU", "WF", "WS", "YE", "YT", "ZA", "ZM", "ZW"];
+
+  const countryNames = new Intl.DisplayNames(
+    ["en"],
+    { type: "region" }
+  );
+
+  const getCountryName = (code) =>
+    countryNames.of(code) || code;
+
 
   const [form, setForm] = useState({
     name: "",
     domain: "",
+    target_countries: [],
     ad_url: "",
     priority: 100,
     status: true,
@@ -55,10 +68,12 @@ if (
   const clearForm = () => {
 
     setEditingId(null);
+    setCountrySearch("");
 
     setForm({
       name: "",
       domain: "",
+      target_countries: [],
       ad_url: "",
       priority: 100,
       status: true,
@@ -119,6 +134,9 @@ if (!editingId) {
     const payload = {
       name: form.name,
       ad_url: form.ad_url,
+      target_countries: form.target_countries.length
+        ? form.target_countries.join(",")
+        : null,
       priority: Number(form.priority),
       status: form.status,
       start_date:
@@ -205,6 +223,11 @@ const utcToISTInput = (utcDate) => {
     setForm({
       name: c.name || "",
       domain: c.audience_rules?.domain || "",
+      target_countries: c.target_countries
+        ? String(c.target_countries).split(",")
+            .map(code => code.trim().toUpperCase())
+            .filter(Boolean)
+        : [],
       ad_url: c.ad_url || "",
       priority: c.priority || 100,
       status: c.status,
@@ -359,6 +382,78 @@ campaigns.length > 0
         />
 
         <br/><br/>
+
+        <label>
+          Target Countries (leave empty for all countries)
+        </label>
+
+        <br/>
+
+        <input
+          placeholder="Search countries..."
+          value={countrySearch}
+          onChange={(e) => setCountrySearch(e.target.value)}
+        />
+
+        <div
+          style={{
+            border: "1px solid #ccc",
+            padding: "8px",
+            marginTop: "6px",
+            maxHeight: "180px",
+            overflowY: "auto"
+          }}
+        >
+          {COUNTRY_CODES
+            .filter(code =>
+              getCountryName(code).toLowerCase()
+                .includes(countrySearch.toLowerCase()) ||
+              code.toLowerCase().includes(countrySearch.toLowerCase())
+            )
+            .map(code => (
+              <label
+                key={code}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  width: "220px",
+                  margin: "3px 0"
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={form.target_countries.includes(code)}
+                  onChange={(e) => {
+                    setForm({
+                      ...form,
+                      target_countries: e.target.checked
+                        ? [...form.target_countries, code].sort()
+                        : form.target_countries.filter(x => x !== code)
+                    });
+                  }}
+                />
+                <span style={{ marginLeft: "6px" }}>
+                  {getCountryName(code)} ({code})
+                </span>
+              </label>
+            ))}
+        </div>
+
+        <div style={{ marginTop: "6px" }}>
+          Selected: {form.target_countries.length}
+          <button
+            type="button"
+            onClick={() => setForm({
+              ...form,
+              target_countries: []
+            })}
+            style={{ marginLeft: "10px" }}
+          >
+            Clear Countries
+          </button>
+        </div>
+
+        <br/>
 
         <input
           placeholder="Ad URL"

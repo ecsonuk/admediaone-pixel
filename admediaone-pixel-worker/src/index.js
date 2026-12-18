@@ -1,3 +1,8 @@
+import {
+  buildCampaignCacheKey,
+  selectCampaign
+} from "./campaign-targeting.mjs";
+
 export default {
 async fetch(request, env, ctx) {
 
@@ -92,12 +97,11 @@ function detectOS(ua) {
      * Pixel JS
      */
 
-async function getCampaign(env, hostname, ctx) {
+async function getCampaign(env, hostname, visitorCountry, ctx) {
 
-const cacheKey =
-  new Request(
-    `https://campaign-cache/${hostname}`
-  );
+const cacheKey = new Request(
+  buildCampaignCacheKey(hostname, visitorCountry)
+);
 
 const cache =
   caches.default;
@@ -114,7 +118,7 @@ let response;
 try {
 
 response = await fetch(
-  `${env.SUPABASE_URL}/campaigns?status=eq.true&select=id,ad_url,priority,start_date,end_date,audience_rules`,
+  `${env.SUPABASE_URL}/campaigns?status=eq.true&select=id,ad_url,priority,start_date,end_date,audience_rules,target_countries`,
     {
       headers: {
         apikey: env.SUPABASE_API_KEY,
@@ -136,73 +140,12 @@ response = await fetch(
 
   const campaigns = await response.json();
 
-const now = new Date();
-
-const matchedCampaigns =
-  campaigns.filter(c => {
-
-if (!c.audience_rules) {
-  return false;
-}
-
-const campaignDomain =
-  (c.audience_rules?.domain || "")
-    .trim()
-    .toLowerCase()
-    .replace(/^www\./,'');
-
-const requestDomain =
-  hostname
-    .trim()
-    .toLowerCase()
-    .replace(/^www\./,'');
-
-if (campaignDomain !== requestDomain) {
-  return false;
-}
-
-    if (
-      !c.start_date &&
-      !c.end_date
-    ) {
-      return true;
-    }
-
-    if (
-      !c.start_date ||
-      !c.end_date
-    ) {
-      return false;
-    }
-
-const start =
-  new Date(c.start_date);
-
-const end =
-  new Date(c.end_date);
-
-if (
-  isNaN(start.getTime()) ||
-  isNaN(end.getTime())
-) {
-  return false;
-}
-
-    return (
-      now >= start &&
-      now <= end
-    );
-
-  });
-
-matchedCampaigns.sort(
-  (a, b) =>
-    (b.priority || 0) -
-    (a.priority || 0)
+const matchedCampaign = selectCampaign(
+  campaigns,
+  hostname,
+  visitorCountry,
+  new Date()
 );
-
-const matchedCampaign =
-  matchedCampaigns[0] || null;
 
  ctx.waitUntil(
    cache.put(
@@ -766,10 +709,14 @@ if (url.pathname === "/b") {
 
       try {
 
+        const visitorCountry =
+          request.cf?.country || null;
+
         const campaign =
           await getCampaign(
             env,
             host,
+            visitorCountry,
             ctx
           );
 
@@ -1021,6 +968,7 @@ try {
       getCampaign(
         env,
         host,
+        request.cf?.country || null,
         ctx
       ),
 
